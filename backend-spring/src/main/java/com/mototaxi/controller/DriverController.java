@@ -1,14 +1,21 @@
 package com.mototaxi.controller;
 
+import com.mototaxi.config.RealtimeWebSocketHandler;
 import com.mototaxi.dto.RideResponse;
+import com.mototaxi.exception.BadRequestException;
+import com.mototaxi.exception.ResourceNotFoundException;
 import com.mototaxi.model.Driver;
 import com.mototaxi.model.Ride;
+import com.mototaxi.model.User;
+import com.mototaxi.repository.DriverRepository;
 import com.mototaxi.repository.RatingRepository;
 import com.mototaxi.repository.RideRepository;
+import com.mototaxi.repository.UserRepository;
 import com.mototaxi.service.DriverService;
 import com.mototaxi.service.RideService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
@@ -25,9 +32,36 @@ import java.util.stream.Collectors;
 public class DriverController {
 
     private final DriverService driverService;
+    private final DriverRepository driverRepository;
     private final RideRepository rideRepository;
     private final RatingRepository ratingRepository;
     private final RideService rideService;
+    private final UserRepository userRepository;
+    private final RealtimeWebSocketHandler realtimeWebSocketHandler;
+
+    @GetMapping("/available")
+    public ResponseEntity<List<Driver>> getAvailableDrivers(
+            @RequestParam(required = false) Driver.VehicleType vehicleType
+    ) {
+        List<Driver> drivers = driverRepository.findByStatusAndIsAvailableTrue(Driver.DriverStatus.VALIDATED);
+        if (vehicleType != null) {
+            drivers = drivers.stream()
+                    .filter(d -> d.getVehicleType() == vehicleType)
+                    .collect(Collectors.toList());
+        }
+        return ResponseEntity.ok(drivers);
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<Driver> getCurrentDriver(Authentication authentication) {
+        if (authentication == null || authentication.getName() == null) {
+            throw new BadRequestException("Authentification requise pour accéder au profil chauffeur");
+        }
+        User user = userRepository.findByEmail(authentication.getName())
+                .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable: " + authentication.getName()));
+        Driver driver = driverService.getDriverByUserId(user.getId());
+        return ResponseEntity.ok(driver);
+    }
 
     @GetMapping("/{id}")
     public ResponseEntity<Driver> getDriver(@PathVariable Long id) {
@@ -55,7 +89,16 @@ public class DriverController {
     public ResponseEntity<Driver> updateLocation(@PathVariable Long id, @RequestBody Map<String, Double> payload) {
         Double lat = payload.get("lat");
         Double lng = payload.get("lng");
-        return ResponseEntity.ok(driverService.updateLocation(id, lat, lng));
+        Driver updated = driverService.updateLocation(id, lat, lng);
+
+        Map<String, Object> locationPayload = new HashMap<>();
+        locationPayload.put("driverId", id);
+        locationPayload.put("lat", lat);
+        locationPayload.put("lng", lng);
+        locationPayload.put("timestamp", System.currentTimeMillis());
+        realtimeWebSocketHandler.broadcastToAdmins("driver:locationUpdated", locationPayload);
+
+        return ResponseEntity.ok(updated);
     }
 
     @GetMapping("/{id}/dashboard-stats")
@@ -67,7 +110,7 @@ public class DriverController {
         long todayRidesCount = rideRepository.countByDriverIdAndStatusAndCompletedAtGreaterThanEqual(
                 id, Ride.RideStatus.COMPLETED, startOfDay
         );
-        Double avgRating = ratingRepository.findAverageStarsByDriverId(id).orElse(4.9);
+        Double avgRating = ratingRepository.findAverageStarsByDriverId(id).orElse(5.0);
 
         List<RideResponse> recentRides = rideRepository.findTop5ByDriverOrderByRequestedAtDesc(driver)
                 .stream()

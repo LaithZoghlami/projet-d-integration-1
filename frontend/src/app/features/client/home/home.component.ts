@@ -9,6 +9,7 @@ import { SocketService } from '../../../core/services/socket.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ChatService, ChatMessage } from '../../../core/services/chat.service';
 import { VehicleType, RideResponse } from '../../../core/models/ride.model';
+import { environment } from '../../../../environments/environment';
 
 declare let L: any;
 
@@ -117,6 +118,22 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
         setTimeout(() => this.openChat(ride.id), 300);
       }
     });
+
+    // Écouter les messages de chat en temps réel
+    this.socketService.listen<ChatMessage>('chat:message').subscribe((msg) => {
+      if (msg) {
+        if (this.activeChatRideId && msg.rideId === this.activeChatRideId) {
+          if (!this.chatMessages.some(m => m.id === msg.id)) {
+            this.chatMessages.push(msg);
+          }
+        }
+        const user = this.authService.currentUser();
+        const myId = user?.userId;
+        if (!this.isChatOpen && msg.senderId !== myId) {
+          this.hasNewReceipt = true;
+        }
+      }
+    });
   }
 
   ngAfterViewInit(): void {
@@ -128,6 +145,7 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.stopPolling();
+    this.stopChatPolling();
     if (this.socketSub) {
       this.socketSub.unsubscribe();
     }
@@ -410,15 +428,20 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
       iconAnchor: [17, 17]
     });
 
-    const nearbyPoints = [
-      [this.origin.lat + 0.0035, this.origin.lng - 0.0025],
-      [this.origin.lat - 0.0040, this.origin.lng + 0.0045],
-      [this.origin.lat + 0.0018, this.origin.lng + 0.0050]
-    ];
-
-    nearbyPoints.forEach(p => {
-      const marker = L.marker(p, { icon: vehicleIcon }).addTo(this.map);
-      this.driverMarkers.push(marker);
+    // Interroger la base de données réelle : UNIQUEMENT les chauffeurs VALIDÉS et EN SERVICE
+    this.http.get<any[]>(`${environment.apiUrl}/drivers/available?vehicleType=${this.selectedVehicle}`).subscribe({
+      next: (drivers) => {
+        if (!this.map) return;
+        (drivers || []).forEach(d => {
+          const lat = d.currentLat || (this.origin.lat + 0.002);
+          const lng = d.currentLng || (this.origin.lng + 0.003);
+          const marker = L.marker([lat, lng], { icon: vehicleIcon }).addTo(this.map);
+          const name = d.user ? `${d.user.firstName} ${d.user.lastName}` : 'Chauffeur disponible';
+          marker.bindPopup(`<b>${name}</b><br>${d.vehiclePlate || ''}`);
+          this.driverMarkers.push(marker);
+        });
+      },
+      error: () => {}
     });
   }
 
@@ -468,7 +491,7 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
       destLat: this.destination.lat,
       destLng: this.destination.lng,
       vehicleType: this.selectedVehicle,
-      customerId: this.authService.currentUser()?.userId || 2
+      customerId: this.authService.currentUser()?.userId
     };
 
     this.rideService.requestRide(req).subscribe({
@@ -630,16 +653,14 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
 
     // Si l'utilisateur revient sur l'accueil, précharger la dernière course effectuée
     const user = this.authService.currentUser();
-    const customerId = user?.userId || 2;
+    if (!user?.userId) return;
+    const customerId = user.userId;
     this.rideService.getCustomerRides(customerId).subscribe({
       next: (rides) => {
         if (rides && rides.length > 0) {
           const latest = rides[0];
           this.activeChatRideId = latest.id;
           if (latest.driverName) this.activeChatDriverName = latest.driverName;
-          if (latest.status === 'COMPLETED') {
-            this.hasNewReceipt = true;
-          }
         }
       },
       error: () => {}
@@ -651,22 +672,29 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     if (this.isChatOpen) {
       this.hasNewReceipt = false;
       if (this.activeChatRideId) {
+        this.socketService.emit('ride:join', { rideId: this.activeChatRideId });
         this.loadChatMessages(this.activeChatRideId);
+        this.startChatPolling();
       } else {
         // Récupérer la dernière course du client pour afficher ses messages et reçus
         const user = this.authService.currentUser();
-        const customerId = user?.userId || 2;
+        if (!user?.userId) return;
+        const customerId = user.userId;
         this.rideService.getCustomerRides(customerId).subscribe({
           next: (rides) => {
             if (rides && rides.length > 0) {
               this.activeChatRideId = rides[0].id;
               if (rides[0].driverName) this.activeChatDriverName = rides[0].driverName;
+              this.socketService.emit('ride:join', { rideId: this.activeChatRideId });
               this.loadChatMessages(this.activeChatRideId);
+              this.startChatPolling();
             }
           },
           error: () => {}
         });
       }
+    } else {
+      this.stopChatPolling();
     }
   }
 
@@ -674,7 +702,34 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     this.activeChatRideId = rideId;
     this.isChatOpen = true;
     this.hasNewReceipt = false;
+    this.socketService.emit('ride:join', { rideId });
     this.loadChatMessages(rideId);
+    this.startChatPolling();
+  }
+
+  private chatPollInterval: any = null;
+
+  startChatPolling(): void {
+    this.stopChatPolling();
+    this.chatPollInterval = setInterval(() => {
+      if (this.isChatOpen && this.activeChatRideId) {
+        this.chatService.getMessages(this.activeChatRideId).subscribe({
+          next: (msgs) => {
+            if (msgs && msgs.length !== this.chatMessages.length) {
+              this.chatMessages = msgs;
+            }
+          },
+          error: () => {}
+        });
+      }
+    }, 2000);
+  }
+
+  stopChatPolling(): void {
+    if (this.chatPollInterval) {
+      clearInterval(this.chatPollInterval);
+      this.chatPollInterval = null;
+    }
   }
 
   loadChatMessages(rideId: number): void {
@@ -690,8 +745,9 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!this.newChatMessage || !this.newChatMessage.trim() || !this.activeChatRideId || this.isSendingChat) return;
 
     const user = this.authService.currentUser();
-    const senderName = user?.fullName || 'Client';
-    const senderId = user?.userId || 2;
+    if (!user?.userId) return;
+    const senderName = user.fullName || 'Client';
+    const senderId = user.userId;
     const text = this.newChatMessage.trim();
 
     this.isSendingChat = true;

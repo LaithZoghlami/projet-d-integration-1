@@ -16,6 +16,7 @@ export class LoginComponent {
   loginForm: FormGroup;
   isLoading = false;
   errorMessage = '';
+  showAdminHelpModal = false;
 
   constructor(
     private fb: FormBuilder,

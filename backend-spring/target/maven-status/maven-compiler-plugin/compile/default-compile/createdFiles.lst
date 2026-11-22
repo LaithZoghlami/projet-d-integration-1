@@ -28,6 +28,7 @@ com\mototaxi\controller\TariffController.class
 com\mototaxi\model\Payment$PaymentMethod.class
 com\mototaxi\model\User.class
 com\mototaxi\model\Driver$DriverStatus.class
+com\mototaxi\dto\AdminResetPasswordRequest.class
 com\mototaxi\dto\RideRequest.class
 com\mototaxi\service\RatingService.class
 com\mototaxi\model\Ride$RideStatus.class

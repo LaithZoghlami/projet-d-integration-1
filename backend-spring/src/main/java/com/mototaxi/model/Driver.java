@@ -22,8 +22,16 @@ public class Driver {
     @JsonIgnoreProperties({"passwordHash", "hibernateLazyInitializer", "handler"})
     private User user;
 
-    @Column(nullable = false, unique = true)
+    @Column(nullable = true)
     private String licenseNumber;
+
+    @Lob
+    @Column(columnDefinition = "LONGTEXT")
+    private String idCardPhoto;
+
+    @Lob
+    @Column(columnDefinition = "LONGTEXT")
+    private String licensePhoto;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)

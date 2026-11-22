@@ -1,11 +1,13 @@
 package com.mototaxi.controller;
 
 import com.mototaxi.dto.PagedResponse;
+import com.mototaxi.exception.BadRequestException;
 import com.mototaxi.model.User;
 import com.mototaxi.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -15,6 +17,23 @@ import org.springframework.web.bind.annotation.*;
 public class UserController {
 
     private final UserService userService;
+
+    @GetMapping("/me")
+    public ResponseEntity<User> getCurrentUser(Authentication authentication) {
+        if (authentication == null || authentication.getName() == null) {
+            throw new BadRequestException("Authentification requise");
+        }
+        return ResponseEntity.ok(userService.getUserByEmail(authentication.getName()));
+    }
+
+    @PutMapping("/me")
+    public ResponseEntity<User> updateMyProfile(@RequestBody User user, Authentication authentication) {
+        if (authentication == null || authentication.getName() == null) {
+            throw new BadRequestException("Authentification requise");
+        }
+        User current = userService.getUserByEmail(authentication.getName());
+        return ResponseEntity.ok(userService.updateUser(current.getId(), user));
+    }
 
     @GetMapping("/{id}")
     public ResponseEntity<User> getUserById(@PathVariable Long id) {

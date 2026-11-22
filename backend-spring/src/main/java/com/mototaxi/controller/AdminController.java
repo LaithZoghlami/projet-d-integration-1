@@ -30,6 +30,7 @@ import java.util.Map;
 @RequestMapping("/api/admin")
 @RequiredArgsConstructor
 @CrossOrigin(origins = "*")
+@PreAuthorize("hasRole('ADMIN')")
 public class AdminController {
 
     private final DriverService driverService;
@@ -57,6 +58,32 @@ public class AdminController {
     @PutMapping("/drivers/{id}/refuse")
     public ResponseEntity<Driver> refuseDriver(@PathVariable Long id) {
         return ResponseEntity.ok(driverService.refuseDriver(id));
+    }
+
+    @DeleteMapping("/drivers/{id}")
+    public ResponseEntity<Map<String, String>> deleteDriver(@PathVariable Long id) {
+        Driver driver = driverRepository.findById(id)
+                .orElseThrow(() -> new com.mototaxi.exception.ResourceNotFoundException("Chauffeur introuvable avec l'id : " + id));
+        userService.deleteUser(driver.getUser().getId());
+        return ResponseEntity.ok(Map.of("message", "Chauffeur et son compte supprimés avec succès de la base de données"));
+    }
+
+    @DeleteMapping("/users/{id}")
+    public ResponseEntity<Map<String, String>> deleteUser(@PathVariable Long id) {
+        userService.deleteUser(id);
+        return ResponseEntity.ok(Map.of("message", "Compte supprimé avec succès de la base de données"));
+    }
+
+    @PostMapping("/users/{id}/reset-password")
+    public ResponseEntity<Map<String, String>> adminResetPassword(
+            @PathVariable Long id,
+            @Valid @RequestBody com.mototaxi.dto.AdminResetPasswordRequest request
+    ) {
+        userService.resetPasswordByAdmin(id, request.getNewPassword());
+        return ResponseEntity.ok(Map.of(
+                "message", "Mot de passe réinitialisé avec succès par l'administrateur",
+                "newPassword", request.getNewPassword()
+        ));
     }
 
     @GetMapping("/users")

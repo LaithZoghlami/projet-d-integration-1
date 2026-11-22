@@ -5,8 +5,43 @@
       <app-logo></app-logo>
     </div>
 
-    <!-- Toggle Role -->
-    <div class="flex justify-center mb-6">
+    <!-- Écran de confirmation de candidature chauffeur -->
+    <div *ngIf="isDriverSubmitted" class="text-center py-6 space-y-4">
+      <div class="w-16 h-16 mx-auto rounded-full bg-yellow-100 text-[#B78A00] flex items-center justify-center text-3xl">
+        <i class="fa-solid fa-hourglass-half animate-pulse"></i>
+      </div>
+      <div>
+        <h2 class="text-lg font-black text-gray-900">Candidature enregistrée !</h2>
+        <p class="text-xs text-gray-500 mt-2 leading-relaxed">
+          Votre compte chauffeur a été créé. Par mesure de conformité et de sécurité, il reste 
+          <strong class="text-amber-700">en attente d'approbation</strong> par nos administrateurs.
+        </p>
+      </div>
+      <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100 text-left space-y-2 text-xs">
+        <div class="flex items-center gap-2 text-gray-700">
+          <i class="fa-solid fa-check text-green-500"></i>
+          <span>Documents & permis transmis</span>
+        </div>
+        <div class="flex items-center gap-2 text-gray-700">
+          <i class="fa-solid fa-shield-halved text-blue-500"></i>
+          <span>Vérification administrative en cours</span>
+        </div>
+        <div class="flex items-center gap-2 text-gray-400">
+          <i class="fa-solid fa-lock"></i>
+          <span>Accès débloqué après validation</span>
+        </div>
+      </div>
+      <div class="pt-2">
+        <a routerLink="/auth/login" class="block w-full py-3 bg-[#F5C518] hover:bg-[#E5B50A] text-[#1A1A1A] font-extrabold rounded-xl text-xs transition shadow-sm text-center">
+          Retour à la page de connexion
+        </a>
+      </div>
+    </div>
+
+    <!-- Formulaire d'inscription -->
+    <div *ngIf="!isDriverSubmitted">
+      <!-- Toggle Role -->
+      <div class="flex justify-center mb-6">
       <div class="bg-gray-100 p-1.5 rounded-full inline-flex gap-1 border border-gray-200">
         <button 
           type="button"
@@ -71,22 +106,82 @@
       <div *ngIf="selectedRole === 'DRIVER'" class="pt-2 border-t border-gray-100 space-y-3">
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-bold text-gray-700 uppercase mb-1">N° Permis</label>
-            <input type="text" formControlName="licenseNumber" class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm">
+            <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Matricule</label>
+            <input type="text" formControlName="vehiclePlate" placeholder="123 TU 4567" class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-[#F5C518]">
           </div>
           <div>
-            <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Matricule</label>
-            <input type="text" formControlName="vehiclePlate" placeholder="123 TU 4567" class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm">
+            <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Type de véhicule</label>
+            <select formControlName="vehicleType" class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-[#F5C518]">
+              <option value="MOTO">Moto Standard</option>
+              <option value="TAXI">Moto-Taxi Grand Confort</option>
+              <option value="EXPRESS">Moto Express / Livraison</option>
+            </select>
           </div>
         </div>
 
-        <div>
-          <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Type de véhicule</label>
-          <select formControlName="vehicleType" class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm">
-            <option value="MOTO">Moto Standard</option>
-            <option value="TAXI">Moto-Taxi Grand Confort</option>
-            <option value="EXPRESS">Moto Express / Livraison</option>
-          </select>
+        <!-- Documents d'identification requis -->
+        <div class="space-y-3 pt-1">
+          <p class="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Documents requis pour validation</p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- Photo CIN -->
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">
+                <i class="fa-solid fa-address-card mr-1 text-[#F5C518]"></i> Photo Carte d'Identité (CIN) *
+              </label>
+              
+              <div *ngIf="!idCardPreview" 
+                   (click)="cinInput.click()" 
+                   class="border-2 border-dashed border-gray-300 hover:border-yellow-400 bg-gray-50 hover:bg-yellow-50/30 rounded-2xl p-3 flex flex-col items-center justify-center cursor-pointer transition text-center min-h-[90px]">
+                <i class="fa-solid fa-cloud-arrow-up text-gray-400 text-lg mb-1"></i>
+                <span class="text-xs font-bold text-gray-700">Importer la CIN</span>
+                <span class="text-[10px] text-gray-400">JPG, PNG (optimisation auto)</span>
+              </div>
+
+              <div *ngIf="idCardPreview" class="relative rounded-2xl overflow-hidden border border-gray-200 bg-black/5 group">
+                <img [src]="idCardPreview" alt="CIN Preview" class="w-full h-24 object-cover">
+                <button type="button" 
+                        (click)="removePhoto('idCard', $event)" 
+                        class="absolute top-1.5 right-1.5 bg-red-500 hover:bg-red-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs shadow-md transition">
+                  <i class="fa-solid fa-xmark"></i>
+                </button>
+                <div class="absolute bottom-1 left-2 text-[10px] font-bold text-white bg-black/60 px-2 py-0.5 rounded-full">
+                  CIN chargée ✓
+                </div>
+              </div>
+
+              <input #cinInput type="file" accept="image/*" class="hidden" (change)="onFileSelected($event, 'idCard')">
+            </div>
+
+            <!-- Photo Permis de conduire -->
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">
+                <i class="fa-solid fa-id-badge mr-1 text-[#F5C518]"></i> Photo Permis de Conduire *
+              </label>
+
+              <div *ngIf="!licensePreview" 
+                   (click)="licenseInput.click()" 
+                   class="border-2 border-dashed border-gray-300 hover:border-yellow-400 bg-gray-50 hover:bg-yellow-50/30 rounded-2xl p-3 flex flex-col items-center justify-center cursor-pointer transition text-center min-h-[90px]">
+                <i class="fa-solid fa-cloud-arrow-up text-gray-400 text-lg mb-1"></i>
+                <span class="text-xs font-bold text-gray-700">Importer le Permis</span>
+                <span class="text-[10px] text-gray-400">JPG, PNG (optimisation auto)</span>
+              </div>
+
+              <div *ngIf="licensePreview" class="relative rounded-2xl overflow-hidden border border-gray-200 bg-black/5 group">
+                <img [src]="licensePreview" alt="Permis Preview" class="w-full h-24 object-cover">
+                <button type="button" 
+                        (click)="removePhoto('license', $event)" 
+                        class="absolute top-1.5 right-1.5 bg-red-500 hover:bg-red-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs shadow-md transition">
+                  <i class="fa-solid fa-xmark"></i>
+                </button>
+                <div class="absolute bottom-1 left-2 text-[10px] font-bold text-white bg-black/60 px-2 py-0.5 rounded-full">
+                  Permis chargé ✓
+                </div>
+              </div>
+
+              <input #licenseInput type="file" accept="image/*" class="hidden" (change)="onFileSelected($event, 'license')">
+            </div>
+          </div>
         </div>
       </div>
 
@@ -98,6 +193,7 @@
         <span>{{ isLoading ? 'Création...' : 'Créer mon compte' }}</span>
       </button>
     </form>
+    </div>
 
     <div class="mt-6 text-center text-xs text-gray-500">
       Déjà inscrit ? 

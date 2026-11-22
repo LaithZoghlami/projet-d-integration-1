@@ -46,6 +46,7 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/drivers/available").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/tariffs").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/tariffs/**").permitAll()
                         .requestMatchers("/ws/**").permitAll()

@@ -133,6 +133,23 @@ export class DashboardComponent implements OnInit, OnDestroy {
     });
   }
 
+  private getIgnoredRides(): number[] {
+    try {
+      const raw = sessionStorage.getItem(`ignored_rides_${this.driverId}`);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private addIgnoredRide(rideId: number): void {
+    const list = this.getIgnoredRides();
+    if (!list.includes(rideId)) {
+      list.push(rideId);
+      sessionStorage.setItem(`ignored_rides_${this.driverId}`, JSON.stringify(list));
+    }
+  }
+
   /**
    * Charger les demandes en attente qui correspondent au véhicule du chauffeur
    */
@@ -150,8 +167,12 @@ export class DashboardComponent implements OnInit, OnDestroy {
           this.incomingRequest = null;
           return;
         }
-        // Filtrer uniquement par catégorie de véhicule (MOTO, TAXI, EXPRESS)
-        const matching = (rides || []).filter(r => !r.vehicleType || r.vehicleType === this.driverVehicleType);
+        const ignored = this.getIgnoredRides();
+        // Filtrer uniquement par catégorie de véhicule (MOTO, TAXI, EXPRESS) et exclure les courses ignorées
+        const matching = (rides || []).filter(r => 
+          (!r.vehicleType || r.vehicleType === this.driverVehicleType) &&
+          !ignored.includes(r.id)
+        );
         if (matching.length > 0) {
           this.incomingRequest = matching[0];
           this.hasNewRequest = true;
@@ -169,8 +190,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
     // Écouter les nouvelles demandes en temps réel
     this.socketSub = this.socketService.listen<any>('ride:incomingRequest').subscribe((req) => {
+      const ignored = this.getIgnoredRides();
       // Filtrer : seuls les chauffeurs avec la même catégorie de véhicule reçoivent l'alerte
-      if (!this.activeRide && (!req.vehicleType || req.vehicleType === this.driverVehicleType)) {
+      if (!this.activeRide && (!req.vehicleType || req.vehicleType === this.driverVehicleType) && !ignored.includes(req.id)) {
         this.hasNewRequest = true;
         this.incomingRequest = req;
       }
@@ -212,6 +234,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   ignoreRequest(): void {
     if (this.incomingRequest) {
+      this.addIgnoredRide(this.incomingRequest.id);
       this.socketService.emit('ride:rejected', {
         rideId: this.incomingRequest.id,
         driverId: this.driverId
@@ -277,6 +300,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
   loadMessages(rideId?: number): void {
     const targetId = rideId || this.activeRide?.id || this.lastCompletedRide?.id;
     if (!targetId) return;
+
+    this.socketService.emit('ride:join', { rideId: targetId });
 
     this.chatService.getMessages(targetId).subscribe({
       next: (msgs) => {

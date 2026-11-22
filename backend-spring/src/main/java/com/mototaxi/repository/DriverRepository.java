@@ -16,6 +16,8 @@ public interface DriverRepository extends JpaRepository<Driver, Long> {
 
     List<Driver> findByIsAvailableTrue();
 
+    List<Driver> findByStatusAndIsAvailableTrue(Driver.DriverStatus status);
+
     long countByIsAvailableTrueAndStatus(Driver.DriverStatus status);
 
     long countByStatus(Driver.DriverStatus status);

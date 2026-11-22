@@ -2,7 +2,9 @@ package com.mototaxi.controller;
 
 import com.mototaxi.config.RealtimeWebSocketHandler;
 import com.mototaxi.model.ChatMessage;
+import com.mototaxi.model.Ride;
 import com.mototaxi.repository.ChatMessageRepository;
+import com.mototaxi.repository.RideRepository;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -15,10 +17,14 @@ import java.util.Map;
 public class ChatController {
 
     private final ChatMessageRepository chatMessageRepository;
+    private final RideRepository rideRepository;
     private final RealtimeWebSocketHandler realtimeWebSocketHandler;
 
-    public ChatController(ChatMessageRepository chatMessageRepository, RealtimeWebSocketHandler realtimeWebSocketHandler) {
+    public ChatController(ChatMessageRepository chatMessageRepository,
+                          RideRepository rideRepository,
+                          RealtimeWebSocketHandler realtimeWebSocketHandler) {
         this.chatMessageRepository = chatMessageRepository;
+        this.rideRepository = rideRepository;
         this.realtimeWebSocketHandler = realtimeWebSocketHandler;
     }
 
@@ -50,7 +56,19 @@ public class ChatController {
 
         msg = chatMessageRepository.save(msg);
 
+        // 1. Diffusion dans la room de la course
         realtimeWebSocketHandler.broadcastToRide(String.valueOf(rideId), "chat:message", msg);
+
+        // 2. Diffusion directe aux sessions WebSocket du client et du chauffeur
+        Ride ride = rideRepository.findById(rideId).orElse(null);
+        if (ride != null) {
+            if (ride.getCustomer() != null && ride.getCustomer().getId() != null) {
+                realtimeWebSocketHandler.broadcastToUser(String.valueOf(ride.getCustomer().getId()), "chat:message", msg);
+            }
+            if (ride.getDriver() != null && ride.getDriver().getUser() != null && ride.getDriver().getUser().getId() != null) {
+                realtimeWebSocketHandler.broadcastToUser(String.valueOf(ride.getDriver().getUser().getId()), "chat:message", msg);
+            }
+        }
 
         return ResponseEntity.ok(msg);
     }

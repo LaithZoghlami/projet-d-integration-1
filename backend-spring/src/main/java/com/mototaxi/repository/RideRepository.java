@@ -18,6 +18,8 @@ public interface RideRepository extends JpaRepository<Ride, Long> {
 
     List<Ride> findByCustomer(User customer);
 
+    List<Ride> findByCustomerOrderByRequestedAtDesc(User customer);
+
     List<Ride> findByDriver(Driver driver);
 
     List<Ride> findByDriverOrderByRequestedAtDesc(Driver driver);

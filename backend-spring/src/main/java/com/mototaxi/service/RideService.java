@@ -8,13 +8,16 @@ import com.mototaxi.dto.RideRequest;
 import com.mototaxi.dto.RideResponse;
 import com.mototaxi.exception.BadRequestException;
 import com.mototaxi.exception.ResourceNotFoundException;
+import com.mototaxi.model.ChatMessage;
 import com.mototaxi.model.Driver;
+import com.mototaxi.model.Payment;
 import com.mototaxi.model.Ride;
 import com.mototaxi.model.Tariff;
 import com.mototaxi.model.User;
-import com.mototaxi.model.ChatMessage;
 import com.mototaxi.repository.ChatMessageRepository;
 import com.mototaxi.repository.DriverRepository;
+import com.mototaxi.repository.PaymentRepository;
+import com.mototaxi.repository.RatingRepository;
 import com.mototaxi.repository.RideRepository;
 import com.mototaxi.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +37,8 @@ public class RideService {
     private final RideRepository rideRepository;
     private final UserRepository userRepository;
     private final DriverRepository driverRepository;
+    private final PaymentRepository paymentRepository;
+    private final RatingRepository ratingRepository;
     private final TariffService tariffService;
     private final ChatMessageRepository chatMessageRepository;
     private final RealtimeWebSocketHandler realtimeWebSocketHandler;
@@ -60,7 +65,7 @@ public class RideService {
     @Transactional
     public RideResponse requestRide(RideRequest request, Long customerId) {
         User customer = userRepository.findById(customerId)
-                .orElseThrow(() -> new ResourceNotFoundException("Customer not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Client introuvable: " + customerId));
 
         PriceEstimateRequest estReq = new PriceEstimateRequest();
         estReq.setOriginLat(request.getOriginLat());
@@ -95,26 +100,41 @@ public class RideService {
     @Transactional
     public RideResponse acceptRide(Long rideId, Long driverId) {
         Ride ride = rideRepository.findById(rideId)
-                .orElseThrow(() -> new ResourceNotFoundException("Ride not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Course introuvable: " + rideId));
 
         if (ride.getStatus() != Ride.RideStatus.PENDING) {
-            throw new BadRequestException("Ride is no longer available");
+            throw new BadRequestException("Cette course n'est plus disponible");
         }
 
         Driver driver = driverRepository.findById(driverId)
-                .orElseThrow(() -> new ResourceNotFoundException("Driver not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Chauffeur introuvable: " + driverId));
+
+        if (driver.getStatus() != Driver.DriverStatus.VALIDATED) {
+            throw new BadRequestException("Votre compte chauffeur est en attente de validation par l'administration.");
+        }
+
+        java.util.Optional<Ride> activeRide = rideRepository.findFirstByDriverAndStatusInOrderByRequestedAtDesc(
+                driver, List.of(Ride.RideStatus.ACCEPTED, Ride.RideStatus.IN_PROGRESS));
+        if (activeRide.isPresent()) {
+            throw new BadRequestException("Vous avez déjà une course en cours (Course #" + activeRide.get().getId() + "). Terminez-la d'abord.");
+        }
 
         if (ride.getVehicleType() != null && driver.getVehicleType() != null && driver.getVehicleType() != ride.getVehicleType()) {
-            throw new BadRequestException("Ce chauffeur possède un véhicule " + driver.getVehicleType() + " et ne peut pas accepter une demande de type " + ride.getVehicleType());
+            throw new BadRequestException("Ce chauffeur possede un vehicule " + driver.getVehicleType() + " et ne peut pas accepter une demande " + ride.getVehicleType());
         }
 
         ride.setDriver(driver);
         ride.setStatus(Ride.RideStatus.ACCEPTED);
         ride = rideRepository.save(ride);
 
+        driver.setAvailable(false);
+        driverRepository.save(driver);
+
         RideResponse response = mapToRideResponse(ride);
         realtimeWebSocketHandler.broadcastToRide(String.valueOf(rideId), "ride:accepted", response);
-        realtimeWebSocketHandler.broadcastToUser(String.valueOf(ride.getCustomer().getId()), "ride:driverAccepted", response);
+        if (ride.getCustomer() != null) {
+            realtimeWebSocketHandler.broadcastToUser(String.valueOf(ride.getCustomer().getId()), "ride:driverAccepted", response);
+        }
 
         return response;
     }
@@ -122,10 +142,10 @@ public class RideService {
     @Transactional
     public RideResponse startRide(Long rideId) {
         Ride ride = rideRepository.findById(rideId)
-                .orElseThrow(() -> new ResourceNotFoundException("Ride not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Course introuvable: " + rideId));
 
         if (ride.getStatus() != Ride.RideStatus.ACCEPTED) {
-            throw new BadRequestException("Ride cannot be started in state: " + ride.getStatus());
+            throw new BadRequestException("La course ne peut pas démarrer dans l'état: " + ride.getStatus());
         }
 
         ride.setStatus(Ride.RideStatus.IN_PROGRESS);
@@ -133,16 +153,19 @@ public class RideService {
 
         RideResponse response = mapToRideResponse(ride);
         realtimeWebSocketHandler.broadcastToRide(String.valueOf(rideId), "ride:inProgress", response);
+        if (ride.getCustomer() != null) {
+            realtimeWebSocketHandler.broadcastToUser(String.valueOf(ride.getCustomer().getId()), "ride:inProgress", response);
+        }
         return response;
     }
 
     @Transactional
     public RideResponse completeRide(Long rideId) {
         Ride ride = rideRepository.findById(rideId)
-                .orElseThrow(() -> new ResourceNotFoundException("Ride not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Course introuvable: " + rideId));
 
         if (ride.getStatus() != Ride.RideStatus.IN_PROGRESS && ride.getStatus() != Ride.RideStatus.ACCEPTED) {
-            throw new BadRequestException("Ride is not in progress or accepted");
+            throw new BadRequestException("La course n'est ni en cours ni acceptée");
         }
 
         ride.setStatus(Ride.RideStatus.COMPLETED);
@@ -154,10 +177,23 @@ public class RideService {
         if (ride.getDriver() != null) {
             Driver driver = ride.getDriver();
             driver.setTotalEarnings(driver.getTotalEarnings() + ride.getFinalPrice());
+            driver.setAvailable(true);
             driverRepository.save(driver);
         }
 
         ride = rideRepository.save(ride);
+
+        // Enregistrer automatiquement le paiement si pas encore cree
+        if (paymentRepository.findByRideId(rideId).isEmpty()) {
+            Payment payment = Payment.builder()
+                    .ride(ride)
+                    .amount(ride.getFinalPrice())
+                    .method(Payment.PaymentMethod.CASH)
+                    .status(Payment.PaymentStatus.PAID)
+                    .paidAt(LocalDateTime.now())
+                    .build();
+            paymentRepository.save(payment);
+        }
 
         String driverName = (ride.getDriver() != null && ride.getDriver().getUser() != null)
                 ? ride.getDriver().getUser().getFirstName() + " " + ride.getDriver().getUser().getLastName()
@@ -166,10 +202,6 @@ public class RideService {
         String customerName = (ride.getCustomer() != null)
                 ? ride.getCustomer().getFirstName() + " " + ride.getCustomer().getLastName()
                 : "Client MotoTaxi";
-
-        if (customerName.equalsIgnoreCase(driverName)) {
-            customerName = "Sami Ben Salah";
-        }
 
         String receiptText = "🧾 REÇU OFFICIEL DE COURSE - MOTOTAXI TN\n"
                 + "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
@@ -200,6 +232,9 @@ public class RideService {
         if (ride.getCustomer() != null) {
             realtimeWebSocketHandler.broadcastToUser(String.valueOf(ride.getCustomer().getId()), "ride:completed", response);
         }
+        if (ride.getDriver() != null && ride.getDriver().getUser() != null) {
+            realtimeWebSocketHandler.broadcastToUser(String.valueOf(ride.getDriver().getUser().getId()), "ride:completed", response);
+        }
 
         return response;
     }
@@ -207,17 +242,42 @@ public class RideService {
     @Transactional
     public RideResponse cancelRide(Long rideId, Long userId) {
         Ride ride = rideRepository.findById(rideId)
-                .orElseThrow(() -> new ResourceNotFoundException("Ride not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Course introuvable: " + rideId));
 
         if (ride.getStatus() == Ride.RideStatus.COMPLETED) {
-            throw new BadRequestException("Cannot cancel a completed ride");
+            throw new BadRequestException("Impossible d'annuler une course déjà terminée");
+        }
+        if (ride.getStatus() == Ride.RideStatus.CANCELLED) {
+            throw new BadRequestException("Cette course est déjà annulée");
+        }
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable: " + userId));
+
+        boolean isCustomer = ride.getCustomer() != null && ride.getCustomer().getId().equals(userId);
+        boolean isDriver = ride.getDriver() != null && ride.getDriver().getUser() != null && ride.getDriver().getUser().getId().equals(userId);
+        boolean isAdmin = user.getRole() == User.Role.ADMIN;
+
+        if (!isCustomer && !isDriver && !isAdmin) {
+            throw new BadRequestException("Vous n'êtes pas autorisé à annuler cette course");
         }
 
         ride.setStatus(Ride.RideStatus.CANCELLED);
+        if (ride.getDriver() != null) {
+            Driver driver = ride.getDriver();
+            driver.setAvailable(true);
+            driverRepository.save(driver);
+        }
         ride = rideRepository.save(ride);
 
         RideResponse response = mapToRideResponse(ride);
         realtimeWebSocketHandler.broadcastToRide(String.valueOf(rideId), "ride:cancelled", response);
+        if (ride.getCustomer() != null) {
+            realtimeWebSocketHandler.broadcastToUser(String.valueOf(ride.getCustomer().getId()), "ride:cancelled", response);
+        }
+        if (ride.getDriver() != null && ride.getDriver().getUser() != null) {
+            realtimeWebSocketHandler.broadcastToUser(String.valueOf(ride.getDriver().getUser().getId()), "ride:cancelled", response);
+        }
         return response;
     }
 
@@ -231,7 +291,7 @@ public class RideService {
 
     public List<RideResponse> getPendingRidesForDriver(Long driverId) {
         Driver driver = driverRepository.findById(driverId)
-                .orElseThrow(() -> new ResourceNotFoundException("Driver not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Chauffeur introuvable: " + driverId));
         LocalDateTime recentThreshold = LocalDateTime.now().minusHours(2);
         if (driver.getVehicleType() != null) {
             return rideRepository.findByStatusAndVehicleTypeOrderByRequestedAtDesc(Ride.RideStatus.PENDING, driver.getVehicleType()).stream()
@@ -244,7 +304,7 @@ public class RideService {
 
     public RideResponse getActiveRideForDriver(Long driverId) {
         Driver driver = driverRepository.findById(driverId)
-                .orElseThrow(() -> new ResourceNotFoundException("Driver not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Chauffeur introuvable: " + driverId));
         return rideRepository.findFirstByDriverAndStatusInOrderByRequestedAtDesc(
                 driver, List.of(Ride.RideStatus.ACCEPTED, Ride.RideStatus.IN_PROGRESS))
                 .map(this::mapToRideResponse)
@@ -253,16 +313,16 @@ public class RideService {
 
     public List<RideResponse> getRidesByCustomer(Long customerId) {
         User customer = userRepository.findById(customerId)
-                .orElseThrow(() -> new ResourceNotFoundException("Customer not found"));
-        return rideRepository.findByCustomer(customer).stream()
+                .orElseThrow(() -> new ResourceNotFoundException("Client introuvable: " + customerId));
+        return rideRepository.findByCustomerOrderByRequestedAtDesc(customer).stream()
                 .map(this::mapToRideResponse)
                 .collect(Collectors.toList());
     }
 
     public List<RideResponse> getRidesByDriver(Long driverId) {
         Driver driver = driverRepository.findById(driverId)
-                .orElseThrow(() -> new ResourceNotFoundException("Driver not found"));
-        return rideRepository.findByDriver(driver).stream()
+                .orElseThrow(() -> new ResourceNotFoundException("Chauffeur introuvable: " + driverId));
+        return rideRepository.findByDriverOrderByRequestedAtDesc(driver).stream()
                 .map(this::mapToRideResponse)
                 .collect(Collectors.toList());
     }
@@ -283,7 +343,7 @@ public class RideService {
 
     public RideResponse getRideById(Long rideId) {
         Ride ride = rideRepository.findById(rideId)
-                .orElseThrow(() -> new ResourceNotFoundException("Ride not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Course introuvable: " + rideId));
         return mapToRideResponse(ride);
     }
 
@@ -302,12 +362,17 @@ public class RideService {
         String driverName = null;
         String driverPhone = null;
         String driverPlate = null;
-        Double driverRating = 4.9;
+        Double driverRating = 5.0;
+
         if (ride.getDriver() != null) {
             driverPlate = ride.getDriver().getVehiclePlate();
             if (ride.getDriver().getUser() != null) {
                 driverName = ride.getDriver().getUser().getFirstName() + " " + ride.getDriver().getUser().getLastName();
                 driverPhone = ride.getDriver().getUser().getPhone();
+            }
+            if (ride.getDriver().getId() != null) {
+                driverRating = ratingRepository.findAverageStarsByDriverId(ride.getDriver().getId()).orElse(5.0);
+                driverRating = Math.round(driverRating * 10.0) / 10.0;
             }
         }
 

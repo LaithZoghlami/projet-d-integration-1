@@ -17,6 +17,7 @@ C:\Users\RABOUDI\Desktop\projet integration\backend-spring\src\main\java\com\mot
 C:\Users\RABOUDI\Desktop\projet integration\backend-spring\src\main\java\com\mototaxi\security\JwtAuthFilter.java
 C:\Users\RABOUDI\Desktop\projet integration\backend-spring\src\main\java\com\mototaxi\model\Rating.java
 C:\Users\RABOUDI\Desktop\projet integration\backend-spring\src\main\java\com\mototaxi\service\TariffService.java
+C:\Users\RABOUDI\Desktop\projet integration\backend-spring\src\main\java\com\mototaxi\dto\AdminResetPasswordRequest.java
 C:\Users\RABOUDI\Desktop\projet integration\backend-spring\src\main\java\com\mototaxi\controller\ChatController.java
 C:\Users\RABOUDI\Desktop\projet integration\backend-spring\src\main\java\com\mototaxi\dto\AuthRequest.java
 C:\Users\RABOUDI\Desktop\projet integration\backend-spring\src\main\java\com\mototaxi\security\UserDetailsServiceImpl.java

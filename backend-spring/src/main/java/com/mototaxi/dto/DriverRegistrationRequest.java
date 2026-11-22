@@ -9,8 +9,11 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 public class DriverRegistrationRequest extends RegisterRequest {
 
-    @NotBlank(message = "License number is required")
     private String licenseNumber;
+
+    private String idCardPhoto;
+
+    private String licensePhoto;
 
     private Driver.VehicleType vehicleType;
 

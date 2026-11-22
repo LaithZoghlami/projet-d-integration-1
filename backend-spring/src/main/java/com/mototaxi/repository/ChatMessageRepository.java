@@ -10,4 +10,8 @@ import java.util.List;
 public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> {
 
     List<ChatMessage> findByRideIdOrderByTimestampAsc(Long rideId);
+
+    void deleteByRideId(Long rideId);
+
+    void deleteBySenderId(Long senderId);
 }

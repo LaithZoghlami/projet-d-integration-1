@@ -11,10 +11,7 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
-/**
- * Initialisation des donnees de base pour le projet MotoTaxi TN
- * Exactement 5 utilisateurs (1 Admin, 2 Clients, 2 Chauffeurs)
- */
+
 @Component
 @RequiredArgsConstructor
 public class DataInitializer implements CommandLineRunner {

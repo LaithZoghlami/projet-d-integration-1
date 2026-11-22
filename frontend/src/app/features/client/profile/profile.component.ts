@@ -22,7 +22,7 @@ import { AuthService } from '../../../core/services/auth.service';
       <div class="bg-gray-50 rounded-2xl p-4 border border-gray-100 space-y-3 text-xs mb-6">
         <div class="flex justify-between items-center py-1 border-b border-gray-200">
           <span class="text-gray-500 font-medium">Téléphone</span>
-          <span class="font-bold text-gray-800">+216 98 123 456</span>
+          <span class="font-bold text-gray-800">{{ userPhone }}</span>
         </div>
         <div class="flex justify-between items-center py-1 border-b border-gray-200">
           <span class="text-gray-500 font-medium">Mode de paiement</span>
@@ -42,16 +42,25 @@ import { AuthService } from '../../../core/services/auth.service';
   `
 })
 export class ProfileComponent {
-  userName = 'Sami Ben Salah';
+  userName = 'Client';
   userEmail = 'client@mototaxi.tn';
-  userInitials = 'SB';
+  userPhone = '+216 -- --- ---';
+  userInitials = 'C';
 
   constructor(private authService: AuthService) {
     const user = this.authService.currentUser();
-    if (user && user.fullName) {
-      this.userName = user.fullName;
-      const parts = user.fullName.split(' ');
-      this.userInitials = parts.map(p => p[0]).join('').toUpperCase();
+    if (user) {
+      if (user.fullName) {
+        this.userName = user.fullName;
+        const parts = user.fullName.split(' ');
+        this.userInitials = parts.map(p => p[0]).join('').toUpperCase();
+      }
+      if (user.email) {
+        this.userEmail = user.email;
+      }
+      if (user.phone) {
+        this.userPhone = user.phone;
+      }
     }
   }
 

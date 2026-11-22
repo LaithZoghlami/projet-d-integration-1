@@ -88,6 +88,7 @@ export class RequestsComponent implements OnInit, OnDestroy {
   loading = false;
   isAccepting = false;
   driverId: number = 1;
+  driverVehicleType: string = '';
 
   private socketSub: Subscription | null = null;
 
@@ -117,6 +118,9 @@ export class RequestsComponent implements OnInit, OnDestroy {
         next: (d) => {
           if (d) {
             this.driverId = d.id;
+            if (d.vehicleType) {
+              this.driverVehicleType = d.vehicleType;
+            }
           }
           this.loadPendingRides();
         },
@@ -127,11 +131,29 @@ export class RequestsComponent implements OnInit, OnDestroy {
     }
   }
 
+  private getIgnoredRides(): number[] {
+    try {
+      const raw = sessionStorage.getItem(`ignored_rides_${this.driverId}`);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private addIgnoredRide(rideId: number): void {
+    const list = this.getIgnoredRides();
+    if (!list.includes(rideId)) {
+      list.push(rideId);
+      sessionStorage.setItem(`ignored_rides_${this.driverId}`, JSON.stringify(list));
+    }
+  }
+
   loadPendingRides(): void {
     this.loading = true;
     this.rideService.getPendingRides(this.driverId).subscribe({
       next: (rides) => {
-        this.requests = rides || [];
+        const ignored = this.getIgnoredRides();
+        this.requests = (rides || []).filter(r => !ignored.includes(r.id));
         this.loading = false;
       },
       error: (err) => {
@@ -144,8 +166,11 @@ export class RequestsComponent implements OnInit, OnDestroy {
   listenToSocket(): void {
     this.socketService.connect();
     this.socketSub = this.socketService.listen<any>('ride:incomingRequest').subscribe((req) => {
-      if (!this.requests.some(r => r.id === req.id)) {
-        this.requests.unshift(req);
+      const ignored = this.getIgnoredRides();
+      if (req && (!req.vehicleType || !this.driverVehicleType || req.vehicleType === this.driverVehicleType) && !ignored.includes(req.id)) {
+        if (!this.requests.some(r => r.id === req.id)) {
+          this.requests.unshift(req);
+        }
       }
     });
   }
@@ -172,6 +197,7 @@ export class RequestsComponent implements OnInit, OnDestroy {
   }
 
   ignoreRide(rideId: number): void {
+    this.addIgnoredRide(rideId);
     this.requests = this.requests.filter(r => r.id !== rideId);
   }
 }

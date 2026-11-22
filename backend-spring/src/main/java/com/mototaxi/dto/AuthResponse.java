@@ -14,5 +14,8 @@ public class AuthResponse {
     private String token;
     private String role;
     private Long userId;
+    private Long driverId;
     private String fullName;
+    private String email;
+    private String phone;
 }

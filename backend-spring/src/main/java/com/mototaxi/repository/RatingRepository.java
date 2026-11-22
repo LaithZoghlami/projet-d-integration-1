@@ -15,6 +15,16 @@ public interface RatingRepository extends JpaRepository<Rating, Long> {
 
     List<Rating> findByCustomerId(Long customerId);
 
+    Optional<Rating> findByRideId(Long rideId);
+
+    void deleteByRideId(Long rideId);
+
+    void deleteByCustomerId(Long customerId);
+
+    void deleteByDriverId(Long driverId);
+
+    boolean existsByRideId(Long rideId);
+
     @Query("SELECT AVG(r.stars) FROM Rating r WHERE r.driver.id = :driverId")
     Optional<Double> findAverageStarsByDriverId(Long driverId);
 }

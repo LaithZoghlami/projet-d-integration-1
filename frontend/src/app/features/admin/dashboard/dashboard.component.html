@@ -48,7 +48,7 @@
       </div>
 
       <span class="text-xs font-bold bg-yellow-100 text-[#B78A00] px-3 py-1 rounded-full">
-        En attente (3)
+        En attente ({{ pendingDrivers.length }})
       </span>
     </div>
 
@@ -64,6 +64,13 @@
           </tr>
         </thead>
         <tbody class="divide-y divide-gray-100 text-xs">
+          <tr *ngIf="pendingDrivers.length === 0">
+            <td colspan="4" class="py-10 px-6 text-center text-gray-400 font-medium">
+              <i class="fa-solid fa-circle-check text-green-500 text-2xl mb-2 block"></i>
+              <p class="text-sm font-bold text-gray-700">Toutes les demandes de chauffeurs sont traitées.</p>
+              <p class="text-xs text-gray-400 mt-1">Aucune nouvelle candidature n'est actuellement en attente d'approbation.</p>
+            </td>
+          </tr>
           <tr *ngFor="let driver of pendingDrivers" class="hover:bg-gray-50/70 transition">
             
             <!-- Chauffeur Name + Avatar -->
@@ -90,15 +97,16 @@
 
             <!-- Date -->
             <td class="py-4 px-6 text-gray-500 font-medium">
-              {{ driver.date }} à {{ driver.time }}
+              {{ driver.date }}{{ driver.time ? ' à ' + driver.time : '' }}
             </td>
 
             <!-- Actions Buttons (Permis, Contacter, Refuser) -->
             <td class="py-4 px-6 text-right">
               <div *ngIf="driver.status === 'PENDING'" class="flex items-center justify-end gap-2">
                 <!-- Permis badge -->
-                <button class="bg-[#E8F8F0] hover:bg-[#D2F2E2] text-[#10B981] font-bold px-3 py-1.5 rounded-full text-xs transition border border-[#10B981]/20">
-                  Permis
+                <button (click)="viewLicense(driver)" class="bg-[#E8F8F0] hover:bg-[#D2F2E2] text-[#10B981] font-bold px-3 py-1.5 rounded-full text-xs transition border border-[#10B981]/20 flex items-center gap-1.5">
+                  <i class="fa-solid fa-id-card"></i>
+                  <span>Permis</span>
                 </button>
 
                 <!-- Valider (Contacter in mockup) -->
@@ -128,4 +136,115 @@
 
   </div>
 
+
+  <!-- Modal de verification du permis / documents -->
+  <div *ngIf="selectedDriver" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex justify-between items-start border-b border-gray-100 pb-3">
+        <div>
+          <span class="text-[10px] font-extrabold uppercase text-[#D4A000] bg-yellow-50 px-2.5 py-0.5 rounded-full border border-yellow-200">
+            Dossier Candidature #{{ selectedDriver.id }}
+          </span>
+          <h3 class="text-base font-black text-gray-900 mt-1">{{ selectedDriver.name }}</h3>
+        </div>
+        <button (click)="selectedDriver = null" class="w-8 h-8 rounded-full bg-gray-100 text-gray-500 hover:bg-gray-200 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="space-y-2.5 text-xs">
+        <div class="flex justify-between py-1.5 border-b border-gray-100">
+          <span class="text-gray-400 font-bold">Immatriculation :</span>
+          <span class="font-mono font-bold text-gray-800">{{ selectedDriver.plate }}</span>
+        </div>
+        <div class="flex justify-between py-1.5 border-b border-gray-100">
+          <span class="text-gray-400 font-bold">Categorie :</span>
+          <span class="font-bold text-gray-800">{{ selectedDriver.vehicle }}</span>
+        </div>
+        <div class="flex justify-between py-1.5 border-b border-gray-100">
+          <span class="text-gray-400 font-bold">Telephone :</span>
+          <span class="font-bold text-gray-800">{{ selectedDriver.phone }}</span>
+        </div>
+        <div class="flex justify-between py-1.5 border-b border-gray-100">
+          <span class="text-gray-400 font-bold">Statut :</span>
+          <span class="font-bold uppercase" [ngClass]="selectedDriver.status === 'VALIDATED' ? 'text-green-600' : (selectedDriver.status === 'PENDING' ? 'text-yellow-600' : 'text-red-500')">
+            {{ selectedDriver.status === 'VALIDATED' ? 'Valide' : (selectedDriver.status === 'PENDING' ? 'En attente' : 'Refuse') }}
+          </span>
+        </div>
+
+        <!-- Pièces Justificatives (CIN + Permis) -->
+        <div class="pt-2">
+          <p class="text-[11px] font-black uppercase text-gray-500 mb-2">Documents Téléchargés</p>
+          <div class="grid grid-cols-2 gap-3">
+            <!-- CIN -->
+            <div class="border border-gray-200 rounded-2xl p-2 bg-gray-50">
+              <span class="block text-[10px] font-bold text-gray-600 mb-1">
+                <i class="fa-solid fa-address-card text-yellow-600 mr-1"></i> Carte d'Identité
+              </span>
+              <div *ngIf="selectedDriver.idCardPhoto" (click)="openZoom(selectedDriver.idCardPhoto, 'Carte d Identite - ' + selectedDriver.name, $event)" class="cursor-pointer group relative rounded-xl overflow-hidden border border-gray-200 bg-black/10">
+                <img [src]="selectedDriver.idCardPhoto" alt="CIN" class="w-full h-20 object-cover group-hover:scale-105 transition duration-200">
+                <div class="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-xs font-bold transition">
+                  <i class="fa-solid fa-magnifying-glass-plus mr-1"></i> Agrandir
+                </div>
+              </div>
+              <div *ngIf="!selectedDriver.idCardPhoto" class="h-20 bg-gray-100 rounded-xl flex items-center justify-center text-gray-400 text-[10px] font-medium text-center p-2">
+                Aucune photo de CIN
+              </div>
+            </div>
+
+            <!-- Permis -->
+            <div class="border border-gray-200 rounded-2xl p-2 bg-gray-50">
+              <span class="block text-[10px] font-bold text-gray-600 mb-1">
+                <i class="fa-solid fa-id-badge text-yellow-600 mr-1"></i> Permis de Conduire
+              </span>
+              <div *ngIf="selectedDriver.licensePhoto" (click)="openZoom(selectedDriver.licensePhoto, 'Permis de Conduire - ' + selectedDriver.name, $event)" class="cursor-pointer group relative rounded-xl overflow-hidden border border-gray-200 bg-black/10">
+                <img [src]="selectedDriver.licensePhoto" alt="Permis" class="w-full h-20 object-cover group-hover:scale-105 transition duration-200">
+                <div class="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-xs font-bold transition">
+                  <i class="fa-solid fa-magnifying-glass-plus mr-1"></i> Agrandir
+                </div>
+              </div>
+              <div *ngIf="!selectedDriver.licensePhoto" class="h-20 bg-gray-100 rounded-xl flex items-center justify-center text-gray-400 text-[10px] font-medium text-center p-2">
+                Aucune photo de permis
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pt-3 flex flex-wrap gap-2">
+        <button *ngIf="selectedDriver.status === 'PENDING'" (click)="validateDriver(selectedDriver); selectedDriver = null" class="flex-1 py-2.5 bg-green-500 hover:bg-green-600 text-white font-bold rounded-xl text-xs transition shadow-sm">
+          ✓ Valider
+        </button>
+        <button *ngIf="selectedDriver.status === 'PENDING'" (click)="refuseDriver(selectedDriver); selectedDriver = null" class="flex-1 py-2.5 bg-red-100 hover:bg-red-200 text-red-700 font-bold rounded-xl text-xs transition">
+          ✗ Refuser
+        </button>
+        <button (click)="deleteDriver(selectedDriver)" class="py-2.5 px-3 bg-red-50 hover:bg-red-100 text-red-600 font-bold rounded-xl text-xs transition flex items-center gap-1">
+          <i class="fa-solid fa-trash-can"></i> Supprimer
+        </button>
+        <button (click)="selectedDriver = null" class="py-2.5 px-4 bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold rounded-xl text-xs transition">
+          Fermer
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal plein écran zoom photo de document -->
+  <div *ngIf="zoomedImage" (click)="closeZoom()" class="fixed inset-0 bg-black/80 z-[60] flex items-center justify-center p-4">
+    <div class="relative max-w-2xl w-full bg-white rounded-3xl p-4 shadow-2xl space-y-3" (click)="$event.stopPropagation()">
+      <div class="flex justify-between items-center border-b border-gray-100 pb-2">
+        <h4 class="text-sm font-black text-gray-900">{{ zoomedImage.title }}</h4>
+        <button (click)="closeZoom()" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-600 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="flex justify-center bg-gray-900 rounded-2xl overflow-hidden max-h-[70vh]">
+        <img [src]="zoomedImage.src" [alt]="zoomedImage.title" class="object-contain max-h-[70vh] w-auto">
+      </div>
+      <div class="text-right">
+        <button (click)="closeZoom()" class="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold rounded-xl text-xs">
+          Fermer
+        </button>
+      </div>
+    </div>
+  </div>
 </div>

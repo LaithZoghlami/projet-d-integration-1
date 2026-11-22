@@ -38,11 +38,29 @@ public class AuthService {
         UserDetails userDetails = userDetailsService.loadUserByUsername(user.getEmail());
         String token = jwtUtil.generateToken(userDetails);
 
+        Long driverId = null;
+        if (user.getRole() == User.Role.DRIVER) {
+            Driver driver = driverRepository.findByUserId(user.getId())
+                    .orElseThrow(() -> new BadRequestException("Profil chauffeur introuvable"));
+
+            if (driver.getStatus() == Driver.DriverStatus.PENDING) {
+                throw new BadRequestException("Votre compte est en attente de validation par l'administrateur. Vous ne pouvez pas vous connecter tant que votre dossier n'est pas approuvé.");
+            }
+            if (driver.getStatus() == Driver.DriverStatus.REFUSED) {
+                throw new BadRequestException("Votre candidature de chauffeur a été refusée par l'administration. Veuillez contacter le support.");
+            }
+
+            driverId = driver.getId();
+        }
+
         return AuthResponse.builder()
                 .token(token)
                 .role(user.getRole().name())
                 .userId(user.getId())
+                .driverId(driverId)
                 .fullName(user.getFirstName() + " " + user.getLastName())
+                .email(user.getEmail())
+                .phone(user.getPhone())
                 .build();
     }
 
@@ -71,6 +89,8 @@ public class AuthService {
                 .role(user.getRole().name())
                 .userId(user.getId())
                 .fullName(user.getFirstName() + " " + user.getLastName())
+                .email(user.getEmail())
+                .phone(user.getPhone())
                 .build();
     }
 
@@ -91,9 +111,15 @@ public class AuthService {
 
         user = userRepository.save(user);
 
+        String licenseNum = (request.getLicenseNumber() != null && !request.getLicenseNumber().isBlank())
+                ? request.getLicenseNumber()
+                : "PERM-" + System.currentTimeMillis();
+
         Driver driver = Driver.builder()
                 .user(user)
-                .licenseNumber(request.getLicenseNumber())
+                .licenseNumber(licenseNum)
+                .idCardPhoto(request.getIdCardPhoto())
+                .licensePhoto(request.getLicensePhoto())
                 .vehicleType(request.getVehicleType() != null ? request.getVehicleType() : Driver.VehicleType.MOTO)
                 .vehiclePlate(request.getVehiclePlate())
                 .isAvailable(false)
@@ -101,16 +127,17 @@ public class AuthService {
                 .totalEarnings(0.0)
                 .build();
 
-        driverRepository.save(driver);
+        driver = driverRepository.save(driver);
 
-        UserDetails userDetails = userDetailsService.loadUserByUsername(user.getEmail());
-        String token = jwtUtil.generateToken(userDetails);
-
+        // Pas de token JWT actif : le compte reste inactif jusqu'à validation administrative
         return AuthResponse.builder()
-                .token(token)
+                .token(null)
                 .role(user.getRole().name())
                 .userId(user.getId())
+                .driverId(driver.getId())
                 .fullName(user.getFirstName() + " " + user.getLastName())
+                .email(user.getEmail())
+                .phone(user.getPhone())
                 .build();
     }
 }

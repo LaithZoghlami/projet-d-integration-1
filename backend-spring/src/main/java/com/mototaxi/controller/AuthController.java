@@ -1,14 +1,13 @@
 package com.mototaxi.controller;
 
-import com.mototaxi.dto.AuthRequest;
-import com.mototaxi.dto.AuthResponse;
-import com.mototaxi.dto.DriverRegistrationRequest;
-import com.mototaxi.dto.RegisterRequest;
+import com.mototaxi.dto.*;
 import com.mototaxi.service.AuthService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")

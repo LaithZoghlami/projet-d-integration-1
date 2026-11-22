@@ -27,18 +27,26 @@ public class RatingService {
     @Transactional
     public Rating rateDriver(RatingRequest request, Long customerId) {
         Ride ride = rideRepository.findById(request.getRideId())
-                .orElseThrow(() -> new ResourceNotFoundException("Ride not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Course introuvable: " + request.getRideId()));
 
         if (ride.getStatus() != Ride.RideStatus.COMPLETED) {
-            throw new BadRequestException("Only completed rides can be rated");
+            throw new BadRequestException("Seules les courses terminees peuvent etre notees");
         }
 
         if (ride.getDriver() == null) {
-            throw new BadRequestException("Ride has no assigned driver");
+            throw new BadRequestException("Cette course n'a pas de chauffeur assigne");
+        }
+
+        if (ride.getCustomer() == null || !ride.getCustomer().getId().equals(customerId)) {
+            throw new BadRequestException("Seul le client ayant effectue cette course peut lui attribuer une note");
+        }
+
+        if (ratingRepository.findByRideId(request.getRideId()).isPresent()) {
+            throw new BadRequestException("Cette course a deja ete notee");
         }
 
         User customer = userRepository.findById(customerId)
-                .orElseThrow(() -> new ResourceNotFoundException("Customer not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Client introuvable: " + customerId));
 
         Driver driver = ride.getDriver();
 

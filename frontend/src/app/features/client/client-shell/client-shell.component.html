@@ -24,10 +24,6 @@
             <i class="fa-solid fa-compass text-sm text-[#F5C518]"></i>
             <span>Commander</span>
           </a>
-          <a routerLink="/client/tracking" routerLinkActive="bg-[#F5C518]/20 text-[#1A1A1A]" class="px-3.5 py-2 rounded-xl hover:bg-gray-100 transition flex items-center gap-2">
-            <i class="fa-solid fa-location-dot text-sm text-[#F5C518]"></i>
-            <span>Suivi direct</span>
-          </a>
           <a routerLink="/client/history" routerLinkActive="bg-[#F5C518]/20 text-[#1A1A1A]" class="px-3.5 py-2 rounded-xl hover:bg-gray-100 transition flex items-center gap-2">
             <i class="fa-regular fa-clock text-sm text-[#F5C518]"></i>
             <span>Historique</span>
@@ -63,14 +59,10 @@
   </main>
 
   <!-- Bottom Navigation Bar (Visible ONLY on Mobile < md) -->
-  <nav class="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 px-6 py-2.5 flex justify-between items-center z-40 shadow-lg">
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 px-8 py-2.5 flex justify-around items-center z-40 shadow-lg">
     <a routerLink="/client/home" routerLinkActive="text-[#F5C518] font-bold" [routerLinkActiveOptions]="{exact: true}" class="flex flex-col items-center gap-1 text-gray-400 text-[11px] font-semibold">
       <i class="fa-solid fa-compass text-lg"></i>
       <span>Commander</span>
-    </a>
-    <a routerLink="/client/tracking" routerLinkActive="text-[#F5C518] font-bold" class="flex flex-col items-center gap-1 text-gray-400 text-[11px] font-semibold">
-      <i class="fa-solid fa-location-dot text-lg"></i>
-      <span>En direct</span>
     </a>
     <a routerLink="/client/history" routerLinkActive="text-[#F5C518] font-bold" class="flex flex-col items-center gap-1 text-gray-400 text-[11px] font-semibold">
       <i class="fa-regular fa-clock text-lg"></i>

@@ -332,7 +332,11 @@ export class HistoryComponent implements OnInit {
 
   loadRides(): void {
     const user = this.authService.currentUser();
-    const customerId = user?.userId || 2;
+    if (!user?.userId) {
+      this.loading = false;
+      return;
+    }
+    const customerId = user.userId;
 
     this.loading = true;
     this.rideService.getCustomerRides(customerId).subscribe({

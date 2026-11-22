@@ -32,9 +32,7 @@ export class AuthService {
   }
 
   registerDriver(data: any): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>(`${this.apiUrl}/register/driver`, data).pipe(
-      tap((res) => this.setSession(res))
-    );
+    return this.http.post<AuthResponse>(`${this.apiUrl}/register/driver`, data);
   }
 
   logout(): void {

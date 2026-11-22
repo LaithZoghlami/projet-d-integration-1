@@ -59,7 +59,12 @@ export class TrackingComponent implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnInit(): void {
     const param = this.route.snapshot.paramMap.get('id');
-    if (param) this.rideId = +param;
+    if (param) {
+      this.rideId = +param;
+    } else {
+      this.router.navigate(['/client/home']);
+      return;
+    }
 
     this.loadRideDetails();
     this.initSocket();
@@ -69,6 +74,20 @@ export class TrackingComponent implements OnInit, AfterViewInit, OnDestroy {
         next: (data) => {
           if (data && data.status === 'COMPLETED') {
             this.handleRideFinished(data);
+          } else if (data && data.status === 'CANCELLED') {
+            this.statusText = 'Cette course a été annulée.';
+            setTimeout(() => {
+              this.router.navigate(['/client/home']);
+            }, 1500);
+          }
+        },
+        error: () => {}
+      });
+
+      this.chatService.getMessages(this.rideId).subscribe({
+        next: (msgs) => {
+          if (msgs && msgs.length !== this.chatMessages.length) {
+            this.chatMessages = msgs;
           }
         },
         error: () => {}
@@ -264,6 +283,15 @@ export class TrackingComponent implements OnInit, AfterViewInit, OnDestroy {
         this.handleRideFinished(ride);
       }
     });
+
+    this.socketService.listen<any>('ride:cancelled').subscribe((res) => {
+      if (res && res.rideId === this.rideId) {
+        this.statusText = 'Cette course a été annulée.';
+        setTimeout(() => {
+          this.router.navigate(['/client/home']);
+        }, 1500);
+      }
+    });
   }
 
   handleRideFinished(ride: RideResponse): void {
@@ -325,8 +353,9 @@ export class TrackingComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!this.newTextMessage || !this.newTextMessage.trim() || this.isSendingMessage) return;
 
     const user = this.authService.currentUser();
-    const senderName = user?.fullName || 'Client';
-    const senderId = user?.userId || 2;
+    if (!user?.userId) return;
+    const senderName = user.fullName || 'Client';
+    const senderId = user.userId;
     const text = this.newTextMessage.trim();
 
     this.isSendingMessage = true;
@@ -352,12 +381,14 @@ export class TrackingComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   triggerSOS(): void {
+    const user = this.authService.currentUser();
     this.sosTriggered = true;
     this.socketService.emit('customer:sos', {
       rideId: this.rideId,
-      customerId: 2,
-      lat: 36.8150,
-      lng: 10.1800,
+      customerId: user?.userId,
+      customerName: user?.fullName,
+      lat: this.ride?.destLat || 36.8150,
+      lng: this.ride?.destLng || 10.1800,
       timestamp: new Date()
     });
   }

@@ -10,4 +10,6 @@ import java.util.Optional;
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     Optional<Payment> findByRideId(Long rideId);
+
+    void deleteByRideId(Long rideId);
 }

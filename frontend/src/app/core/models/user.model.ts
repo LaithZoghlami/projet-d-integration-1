@@ -16,6 +16,8 @@ export interface AuthResponse {
   role: Role;
   userId: number;
   fullName: string;
+  email?: string;
+  phone?: string;
 }
 
 export interface AuthRequest {

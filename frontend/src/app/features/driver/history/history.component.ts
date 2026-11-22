@@ -106,7 +106,11 @@ export class HistoryComponent implements OnInit {
             hour: '2-digit',
             minute: '2-digit'
           }) : 'Date inconnue'
-        })).reverse(); // plus récentes d'abord
+        })).sort((a, b) => {
+          const dateA = a.requestedAt ? new Date(a.requestedAt).getTime() : 0;
+          const dateB = b.requestedAt ? new Date(b.requestedAt).getTime() : 0;
+          return dateB - dateA;
+        });
       },
       error: (err) => {
         console.error('Erreur historique chauffeur:', err);
