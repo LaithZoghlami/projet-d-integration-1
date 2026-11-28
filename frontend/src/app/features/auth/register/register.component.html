@@ -1,0 +1,204 @@
+<div class="min-h-screen bg-[#F4F5F7] flex flex-col justify-center items-center p-4 py-8">
+  <div class="w-full max-w-md bg-white rounded-3xl shadow-xl overflow-hidden p-8 border border-gray-100">
+    
+    <div class="flex justify-center mb-6">
+      <app-logo></app-logo>
+    </div>
+
+    <!-- Écran de confirmation de candidature chauffeur -->
+    <div *ngIf="isDriverSubmitted" class="text-center py-6 space-y-4">
+      <div class="w-16 h-16 mx-auto rounded-full bg-yellow-100 text-[#B78A00] flex items-center justify-center text-3xl">
+        <i class="fa-solid fa-hourglass-half animate-pulse"></i>
+      </div>
+      <div>
+        <h2 class="text-lg font-black text-gray-900">Candidature enregistrée !</h2>
+        <p class="text-xs text-gray-500 mt-2 leading-relaxed">
+          Votre compte chauffeur a été créé. Par mesure de conformité et de sécurité, il reste 
+          <strong class="text-amber-700">en attente d'approbation</strong> par nos administrateurs.
+        </p>
+      </div>
+      <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100 text-left space-y-2 text-xs">
+        <div class="flex items-center gap-2 text-gray-700">
+          <i class="fa-solid fa-check text-green-500"></i>
+          <span>Documents & permis transmis</span>
+        </div>
+        <div class="flex items-center gap-2 text-gray-700">
+          <i class="fa-solid fa-shield-halved text-blue-500"></i>
+          <span>Vérification administrative en cours</span>
+        </div>
+        <div class="flex items-center gap-2 text-gray-400">
+          <i class="fa-solid fa-lock"></i>
+          <span>Accès débloqué après validation</span>
+        </div>
+      </div>
+      <div class="pt-2">
+        <a routerLink="/auth/login" class="block w-full py-3 bg-[#F5C518] hover:bg-[#E5B50A] text-[#1A1A1A] font-extrabold rounded-xl text-xs transition shadow-sm text-center">
+          Retour à la page de connexion
+        </a>
+      </div>
+    </div>
+
+    <!-- Formulaire d'inscription -->
+    <div *ngIf="!isDriverSubmitted">
+      <!-- Toggle Role -->
+      <div class="flex justify-center mb-6">
+      <div class="bg-gray-100 p-1.5 rounded-full inline-flex gap-1 border border-gray-200">
+        <button 
+          type="button"
+          (click)="selectRole('CUSTOMER')" 
+          [class.bg-[#F5C518]]="selectedRole === 'CUSTOMER'"
+          [class.text-[#1A1A1A]]="selectedRole === 'CUSTOMER'"
+          [class.font-bold]="selectedRole === 'CUSTOMER'"
+          class="px-6 py-2 rounded-full text-xs transition-all duration-200 text-gray-500">
+          Compte Client
+        </button>
+        <button 
+          type="button"
+          (click)="selectRole('DRIVER')" 
+          [class.bg-[#F5C518]]="selectedRole === 'DRIVER'"
+          [class.text-[#1A1A1A]]="selectedRole === 'DRIVER'"
+          [class.font-bold]="selectedRole === 'DRIVER'"
+          class="px-6 py-2 rounded-full text-xs transition-all duration-200 text-gray-500">
+          Devenir Chauffeur
+        </button>
+      </div>
+    </div>
+
+    <div class="text-center mb-6">
+      <h1 class="text-xl font-black text-gray-900">
+        {{ selectedRole === 'CUSTOMER' ? 'Créer un compte client' : 'Inscription Chauffeur Pro' }}
+      </h1>
+      <p class="text-xs text-gray-500 mt-1">Rejoignez le réseau MotoTaxi Tunisie</p>
+    </div>
+
+    <div *ngIf="errorMessage" class="mb-4 p-3 bg-red-50 text-red-600 rounded-xl text-xs font-medium border border-red-100">
+      {{ errorMessage }}
+    </div>
+
+    <form [formGroup]="registerForm" (ngSubmit)="onSubmit()" class="space-y-3">
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Prénom</label>
+          <input type="text" formControlName="firstName" class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-[#F5C518]">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Nom</label>
+          <input type="text" formControlName="lastName" class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-[#F5C518]">
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Email</label>
+        <input type="email" formControlName="email" class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-[#F5C518]">
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Téléphone</label>
+        <input type="text" formControlName="phone" placeholder="+216 00 000 000" class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-[#F5C518]">
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Mot de passe</label>
+        <input type="password" formControlName="password" class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-[#F5C518]">
+      </div>
+
+      <!-- Extra fields for Driver -->
+      <div *ngIf="selectedRole === 'DRIVER'" class="pt-2 border-t border-gray-100 space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Matricule</label>
+            <input type="text" formControlName="vehiclePlate" placeholder="123 TU 4567" class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-[#F5C518]">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Type de véhicule</label>
+            <select formControlName="vehicleType" class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-[#F5C518]">
+              <option value="MOTO">Moto Standard</option>
+              <option value="TAXI">Moto-Taxi Grand Confort</option>
+              <option value="EXPRESS">Moto Express / Livraison</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Documents d'identification requis -->
+        <div class="space-y-3 pt-1">
+          <p class="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Documents requis pour validation</p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- Photo CIN -->
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">
+                <i class="fa-solid fa-address-card mr-1 text-[#F5C518]"></i> Photo Carte d'Identité (CIN) *
+              </label>
+              
+              <div *ngIf="!idCardPreview" 
+                   (click)="cinInput.click()" 
+                   class="border-2 border-dashed border-gray-300 hover:border-yellow-400 bg-gray-50 hover:bg-yellow-50/30 rounded-2xl p-3 flex flex-col items-center justify-center cursor-pointer transition text-center min-h-[90px]">
+                <i class="fa-solid fa-cloud-arrow-up text-gray-400 text-lg mb-1"></i>
+                <span class="text-xs font-bold text-gray-700">Importer la CIN</span>
+                <span class="text-[10px] text-gray-400">JPG, PNG (optimisation auto)</span>
+              </div>
+
+              <div *ngIf="idCardPreview" class="relative rounded-2xl overflow-hidden border border-gray-200 bg-black/5 group">
+                <img [src]="idCardPreview" alt="CIN Preview" class="w-full h-24 object-cover">
+                <button type="button" 
+                        (click)="removePhoto('idCard', $event)" 
+                        class="absolute top-1.5 right-1.5 bg-red-500 hover:bg-red-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs shadow-md transition">
+                  <i class="fa-solid fa-xmark"></i>
+                </button>
+                <div class="absolute bottom-1 left-2 text-[10px] font-bold text-white bg-black/60 px-2 py-0.5 rounded-full">
+                  CIN chargée ✓
+                </div>
+              </div>
+
+              <input #cinInput type="file" accept="image/*" class="hidden" (change)="onFileSelected($event, 'idCard')">
+            </div>
+
+            <!-- Photo Permis de conduire -->
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">
+                <i class="fa-solid fa-id-badge mr-1 text-[#F5C518]"></i> Photo Permis de Conduire *
+              </label>
+
+              <div *ngIf="!licensePreview" 
+                   (click)="licenseInput.click()" 
+                   class="border-2 border-dashed border-gray-300 hover:border-yellow-400 bg-gray-50 hover:bg-yellow-50/30 rounded-2xl p-3 flex flex-col items-center justify-center cursor-pointer transition text-center min-h-[90px]">
+                <i class="fa-solid fa-cloud-arrow-up text-gray-400 text-lg mb-1"></i>
+                <span class="text-xs font-bold text-gray-700">Importer le Permis</span>
+                <span class="text-[10px] text-gray-400">JPG, PNG (optimisation auto)</span>
+              </div>
+
+              <div *ngIf="licensePreview" class="relative rounded-2xl overflow-hidden border border-gray-200 bg-black/5 group">
+                <img [src]="licensePreview" alt="Permis Preview" class="w-full h-24 object-cover">
+                <button type="button" 
+                        (click)="removePhoto('license', $event)" 
+                        class="absolute top-1.5 right-1.5 bg-red-500 hover:bg-red-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs shadow-md transition">
+                  <i class="fa-solid fa-xmark"></i>
+                </button>
+                <div class="absolute bottom-1 left-2 text-[10px] font-bold text-white bg-black/60 px-2 py-0.5 rounded-full">
+                  Permis chargé ✓
+                </div>
+              </div>
+
+              <input #licenseInput type="file" accept="image/*" class="hidden" (change)="onFileSelected($event, 'license')">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button 
+        type="submit" 
+        [disabled]="isLoading || registerForm.invalid"
+        class="w-full bg-[#F5C518] hover:bg-[#E5B50A] text-[#1A1A1A] font-bold py-3.5 px-4 rounded-xl shadow-md transition-all duration-200 flex items-center justify-center gap-2 mt-4 disabled:opacity-50">
+        <i *ngIf="isLoading" class="fa-solid fa-circle-notch fa-spin"></i>
+        <span>{{ isLoading ? 'Création...' : 'Créer mon compte' }}</span>
+      </button>
+    </form>
+    </div>
+
+    <div class="mt-6 text-center text-xs text-gray-500">
+      Déjà inscrit ? 
+      <a routerLink="/auth/login" class="text-gray-900 font-bold hover:underline ml-1">Se connecter</a>
+    </div>
+
+  </div>
+</div>

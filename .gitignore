@@ -1,0 +1,6 @@
+**/.angular/
+**/node_modules/
+**/target/
+**/.gradle/
+**/build/
+**/local.properties

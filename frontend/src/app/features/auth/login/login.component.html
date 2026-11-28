@@ -1,0 +1,138 @@
+<div class="min-h-screen bg-[#F4F5F7] flex flex-col justify-center items-center p-4">
+  <div class="w-full max-w-md bg-white rounded-3xl shadow-xl overflow-hidden p-8 border border-gray-100">
+    
+    <!-- Brand Logo -->
+    <div class="flex justify-center mb-6">
+      <app-logo></app-logo>
+    </div>
+
+    <div class="text-center mb-6">
+      <h1 class="text-2xl font-black text-gray-900 tracking-tight">Bienvenue sur MotoTaxi</h1>
+      <p class="text-xs text-gray-500 mt-1">Connectez-vous à votre espace personnel</p>
+    </div>
+
+    <!-- Error message -->
+    <div *ngIf="errorMessage" class="mb-4 p-3 bg-red-50 text-red-600 rounded-xl text-xs font-medium flex items-center gap-2 border border-red-100">
+      <i class="fa-solid fa-circle-exclamation"></i>
+      <span>{{ errorMessage }}</span>
+    </div>
+
+    <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="space-y-4">
+      <div>
+        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Email</label>
+        <div class="relative">
+          <i class="fa-regular fa-envelope absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+          <input 
+            type="email" 
+            formControlName="email"
+            placeholder="nom@exemple.com"
+            class="w-full pl-11 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#F5C518] focus:bg-white transition-all">
+        </div>
+      </div>
+
+      <div>
+        <div class="flex justify-between items-center mb-1">
+          <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider">Mot de passe</label>
+          <button type="button" (click)="showAdminHelpModal = true" class="text-xs font-bold text-[#D4A000] hover:text-[#b88900] hover:underline transition">
+            Mot de passe oublié ?
+          </button>
+        </div>
+        <div class="relative">
+          <i class="fa-solid fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+          <input 
+            type="password" 
+            formControlName="password"
+            placeholder="••••••••"
+            class="w-full pl-11 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#F5C518] focus:bg-white transition-all">
+        </div>
+      </div>
+
+      <button 
+        type="submit" 
+        [disabled]="isLoading || loginForm.invalid"
+        class="w-full bg-[#F5C518] hover:bg-[#E5B50A] text-[#1A1A1A] font-bold py-3.5 px-4 rounded-xl shadow-md hover:shadow-lg transition-all duration-200 flex items-center justify-center gap-2 mt-6 disabled:opacity-50 cursor-pointer">
+        <i *ngIf="isLoading" class="fa-solid fa-circle-notch fa-spin"></i>
+        <span>{{ isLoading ? 'Connexion en cours...' : 'Se connecter' }}</span>
+        <i *ngIf="!isLoading" class="fa-solid fa-arrow-right text-xs"></i>
+      </button>
+    </form>
+
+    <!-- Quick test account autofill -->
+    <div class="mt-6 pt-5 border-t border-gray-100">
+      <p class="text-[11px] text-gray-400 font-semibold text-center mb-2">Comptes de test (cliquez pour remplir) :</p>
+      <div class="grid grid-cols-3 gap-2">
+        <button 
+          type="button" 
+          (click)="autofill('client')"
+          class="p-2 rounded-xl bg-gray-50 hover:bg-yellow-50 hover:border-[#F5C518] border border-gray-200 text-[11px] font-bold text-gray-700 transition text-center">
+          👤 Client
+        </button>
+        <button 
+          type="button" 
+          (click)="autofill('driver')"
+          class="p-2 rounded-xl bg-gray-50 hover:bg-yellow-50 hover:border-[#F5C518] border border-gray-200 text-[11px] font-bold text-gray-700 transition text-center">
+          🛵 Chauffeur
+        </button>
+        <button 
+          type="button" 
+          (click)="autofill('admin')"
+          class="p-2 rounded-xl bg-gray-50 hover:bg-yellow-50 hover:border-[#F5C518] border border-gray-200 text-[11px] font-bold text-gray-700 transition text-center">
+          🛡️ Admin
+        </button>
+      </div>
+    </div>
+
+    <div class="mt-6 text-center text-xs text-gray-500">
+      Pas encore de compte ? 
+      <a routerLink="/auth/register" class="text-gray-900 font-bold hover:underline ml-1">Créer un compte</a>
+    </div>
+
+  </div>
+
+  <!-- Modal Assistance Administrateur pour Réinitialisation -->
+  <div *ngIf="showAdminHelpModal" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150">
+      <div class="flex justify-between items-start border-b border-gray-100 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center text-base font-bold shadow-sm">
+            <i class="fa-solid fa-user-shield"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-black text-gray-900">Réinitialisation Administrative</h3>
+            <p class="text-[11px] text-gray-500">Assistance et Support MotoTaxi</p>
+          </div>
+        </div>
+        <button (click)="showAdminHelpModal = false" class="w-8 h-8 rounded-full bg-gray-100 text-gray-500 hover:bg-gray-200 flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs text-gray-600">
+        <p class="leading-relaxed">
+          Pour des raisons de sécurité, la réinitialisation de votre mot de passe est gérée directement par l'<strong>administration MotoTaxi</strong>.
+        </p>
+        <div class="p-3.5 bg-gray-50 border border-gray-200 rounded-2xl space-y-2">
+          <div class="flex items-center gap-2 text-gray-800 font-bold">
+            <i class="fa-solid fa-envelope text-yellow-600"></i>
+            <span>Email Admin :</span>
+            <span class="font-mono text-gray-900">admin&#64;mototaxi.tn</span>
+          </div>
+          <div class="flex items-center gap-2 text-gray-800 font-bold">
+            <i class="fa-solid fa-phone text-yellow-600"></i>
+            <span>Assistance téléphonique :</span>
+            <span class="font-mono text-gray-900">+216 71 888 999</span>
+          </div>
+        </div>
+        <p class="text-[11px] text-gray-400">
+          L'administrateur peut vous attribuer immédiatement un mot de passe temporaire depuis sa console de gestion des utilisateurs.
+        </p>
+      </div>
+
+      <div class="pt-2">
+        <button (click)="showAdminHelpModal = false" class="w-full py-3 bg-[#F5C518] hover:bg-[#E5B50A] text-[#1A1A1A] font-bold rounded-xl text-xs transition shadow-sm">
+          Fermer
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
